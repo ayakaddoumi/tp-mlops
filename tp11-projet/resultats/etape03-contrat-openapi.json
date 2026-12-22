@@ -1,0 +1,71 @@
+﻿{
+ "Transaction": {
+  "properties": {
+   "montant": {
+    "type": "number",
+    "maximum": 1000000.0,
+    "exclusiveMinimum": 0.0,
+    "title": "Montant",
+    "description": "montant en MAD"
+   },
+   "anciennete": {
+    "type": "integer",
+    "maximum": 600.0,
+    "minimum": 0.0,
+    "title": "Anciennete",
+    "description": "anciennete du compte, en mois"
+   },
+   "freq_24h": {
+    "type": "integer",
+    "maximum": 500.0,
+    "minimum": 0.0,
+    "title": "Freq 24H",
+    "description": "operations sur les 24 dernieres heures"
+   },
+   "nuit": {
+    "type": "integer",
+    "maximum": 1.0,
+    "minimum": 0.0,
+    "title": "Nuit",
+    "description": "1 si l'operation a lieu la nuit"
+   }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+   "montant",
+   "anciennete",
+   "freq_24h",
+   "nuit"
+  ],
+  "title": "Transaction"
+ },
+ "Prediction": {
+  "properties": {
+   "fraude": {
+    "type": "boolean",
+    "title": "Fraude"
+   },
+   "probabilite": {
+    "type": "number",
+    "title": "Probabilite"
+   },
+   "version_modele": {
+    "type": "string",
+    "title": "Version Modele"
+   },
+   "id_requete": {
+    "type": "string",
+    "title": "Id Requete"
+   }
+  },
+  "type": "object",
+  "required": [
+   "fraude",
+   "probabilite",
+   "version_modele",
+   "id_requete"
+  ],
+  "title": "Prediction"
+ }
+}

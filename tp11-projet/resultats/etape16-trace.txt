@@ -1,0 +1,19 @@
+﻿Application mobile (React Native, navigateur, API en conteneur) : Controle de fraude | Montant (MAD) | Anciennete du compte (mois) | Operations sur 24 h | Operation de nuit | Verifier | Fraude probable | Probabilite : 0.8899 | modele 1.0.0 - ref. c03573a0
+Site Django (API en conteneur) : 200 Fraude probable : probabilite 0,8899 - modele 1.0.0, reference bc966f83
+
+> docker logs fraude-tp11
+2026-12-22 09:01:27,344 INFO origines web autorisees (CORS) : ['http://localhost:8081', 'http://localhost:8082']
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+2026-12-22 09:01:28,812 INFO prediction id=b892ae77 version=1.0.0 proba=0.8899 duree_ms=46.5
+INFO:     172.17.0.1:60236 - "POST /v1/predict HTTP/1.1" 200 OK
+INFO:     172.17.0.1:60242 - "OPTIONS /v1/predict HTTP/1.1" 200 OK
+INFO:     172.17.0.1:60248 - "OPTIONS /v1/predict HTTP/1.1" 200 OK
+INFO:     172.17.0.1:60254 - "OPTIONS /v1/predict HTTP/1.1" 400 Bad Request
+INFO:     172.17.0.1:60266 - "OPTIONS /v1/predict HTTP/1.1" 200 OK
+2026-12-22 09:01:37,520 INFO prediction id=c03573a0 version=1.0.0 proba=0.8899 duree_ms=33.8
+INFO:     172.17.0.1:60266 - "POST /v1/predict HTTP/1.1" 200 OK
+2026-12-22 09:01:42,007 INFO prediction id=bc966f83 version=1.0.0 proba=0.8899 duree_ms=19.6
+INFO:     172.17.0.1:55962 - "POST /v1/predict HTTP/1.1" 200 OK

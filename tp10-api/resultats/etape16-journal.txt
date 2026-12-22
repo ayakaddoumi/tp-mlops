@@ -1,0 +1,18 @@
+﻿Terminal 1 (brouillon) :
+2026-12-04 11:30:44,872 INFO cle=admin donnees={'montant': 1800, 'anciennete': 30, 'freq_24h': 4, 'nuit': 1}
+2026-12-04 11:30:58,055 INFO cle=admin donnees={'montant': 1800, 'anciennete': 30, 'freq_24h': 4, 'nuit': 1}
+INFO:     127.0.0.1:63662 - "POST /v1/predict HTTP/1.1" 200 OK
+
+Terminal 2 (version securisee) :
+2026-12-04 11:30:44,364 INFO prediction id=25a293c5 version=1.0.0 proba=0.8899 duree_ms=43.2
+INFO:     127.0.0.1:63929 - "POST /v1/predict HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:63951 - "POST /v1/predict HTTP/1.1" 422 Unprocessable Content
+INFO:     127.0.0.1:63664 - "POST /v1/predict HTTP/1.1" 429 Too Many Requests
+
+Comptage des codes POST /v1/predict dans le journal de la version securisee :
+  200 : 62
+  401 : 14
+  422 : 7
+  429 : 41
+
+La cle de la version securisee apparait dans son journal ? False

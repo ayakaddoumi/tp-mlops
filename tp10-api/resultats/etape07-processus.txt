@@ -1,0 +1,16 @@
+﻿1 processus :
+> python tests/charge.py http://127.0.0.1:8010/v1/predict 400 20
+400 requetes, 20 clients : 34 req/s, mediane 566.2 ms, p95 763.3 ms
+2 processus (uvicorn api.main:app --port 8010 --workers 2) :
+> python tests/charge.py http://127.0.0.1:8010/v1/predict 400 20
+400 requetes, 20 clients : 63 req/s, mediane 300.8 ms, p95 527.8 ms
+
+Terminal 1 :
+INFO:     Uvicorn running on http://127.0.0.1:8010 (Press CTRL+C to quit)
+INFO:     Started parent process [11216]
+INFO:     Started server process [2192]
+INFO:     Started server process [21840]
+INFO:     Waiting for application startup.
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Application startup complete.

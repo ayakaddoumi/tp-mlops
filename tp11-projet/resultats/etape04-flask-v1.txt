@@ -1,0 +1,10 @@
+﻿Terminal 3 :
+ * Serving Flask app 'web_flask/app'
+ * Debug mode: off
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on http://127.0.0.1:5000
+Press CTRL+C to quit
+
+Benali : 200 Fraude probable : probabilite 0.8899
+montant -5 : 200 Transaction normale : probabilite 0.0011
+montant abc : 200 Tous les champs doivent etre des nombres.

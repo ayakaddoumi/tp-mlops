@@ -1,0 +1,9 @@
+﻿Terminal 3 :
+Watching for file changes with StatReloader
+
+Benali : 200 Fraude probable : probabilite 0,8899 - modele 1.0.0, reference 4d5735e3
+montant -5 (serveur, verification du navigateur desactivee) : 200 Assurez-vous que cette valeur est supérieure ou égale à 0.01.
+250, 84, 1, jour : 200 Transaction normale : probabilite 0,0 - modele 1.0.0, reference 5210b07f
+12000, 2, 15, nuit : 200 Fraude probable : probabilite 1,0 - modele 1.0.0, reference a6f8607d
+API arretee : 200 Service de prediction indisponible, reessayez plus tard.
+API relancee : 200 OK {"statut":"ok","modele_charge":true}

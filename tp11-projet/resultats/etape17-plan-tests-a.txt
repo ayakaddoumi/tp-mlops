@@ -1,0 +1,6 @@
+﻿2 | montant = -5 | Donnees saisies invalides. Console du navigateur :   %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold   Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)
+3 | mauvaise cle | Application non autorisee. Console du navigateur :   %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold   Failed to load resource: the server responded with a status of 401 (Unauthorized)
+4 | conteneur arrete (application) | Pas de connexion au service. Console du navigateur :   %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold   Failed to load resource: net::ERR_CONNECTION_REFUSED
+4 | conteneur arrete (Django) | 200 Service de prediction indisponible, reessayez plus tard.
+5 | API muette (port 8998) | Le service ne repond pas, reessayez. Console du navigateur :   %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold
+config.js remis a l'origine : True

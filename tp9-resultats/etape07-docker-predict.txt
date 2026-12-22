@@ -1,0 +1,18 @@
+﻿CONTAINER ID   IMAGE            COMMAND                  CREATED         STATUS         PORTS                                         NAMES
+2dd1762f6c8c   fraude-api:1.0   "uvicorn api.main:ap…"   4 seconds ago   Up 4 seconds   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp   fraude
+
+
+statut version hote        
+------ ------- ----        
+ok     1.0     2dd1762f6c8c
+
+
+
+
+fraude probabilite version hote        
+------ ----------- ------- ----        
+  True      0,8899 1.0     2dd1762f6c8c
+
+
+
+Code HTTP requete incomplete : 422

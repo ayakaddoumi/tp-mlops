@@ -1,0 +1,683 @@
+ÉCOLE MAROCAINE DES SCIENCES DE L'INGÉNIEUR (EMSI)
+Ingénierie informatique · Intelligence artificielle & science des données
+
+RÉPONSES AUX QUESTIONS DES TP 1 À TP 11
+Questions du compte rendu
+Cycle de vie d'un modèle de détection de fraude : de MLflow et DVC jusqu'aux applications web et mobile
+
+Déploiement d'Applications Intelligentes — MLOps
+Travaux pratiques 1 à 11 · Windows / PowerShell
+11 travaux pratiques · 77 questions traitées
+
+Réalisé par : Yassine MOHAFID
+Groupe : 5IASD3
+Année universitaire 2026 – 2027 · 22 décembre 2026
+
+
+==========================================================================================
+SOMMAIRE
+==========================================================================================
+
+TP 1   Découvrir la boîte à outils MLOps ........................................ 5 questions
+TP 2   Mettre en œuvre un pipeline MLOps simple ................................. 6 questions
+TP 3   Enregistrer modèles et artefacts dans MLflow ............................. 5 questions
+TP 4   Versionner données et expérimentations avec DVC .......................... 5 questions
+TP 5   Explorer les plateformes AutoML et low-code .............................. 7 questions
+TP 6   Créer et déployer un modèle via une plateforme AutoML .................... 6 questions
+TP 7   Automatiser les workflows MLOps .......................................... 7 questions
+TP 8   Appliquer des techniques XAI ............................................. 9 questions
+TP 9   Conteneuriser un modèle avec Docker et le déployer sur Kubernetes ........ 8 questions
+TP 10  Construire, déployer et sécuriser l'API REST du modèle ................... 9 questions
+TP 11  Applications web et mobile pour le modèle : Flask, Django, Flutter
+       ou React Native .......................................................... 10 questions
+
+
+==========================================================================================
+TP 1 — Découvrir la boîte à outils MLOps
+Questions du compte rendu · 5 questions
+==========================================================================================
+
+1) Quelle différence faites-vous entre un paramètre et une métrique dans MLflow ? Donnez un exemple de chaque.
+
+Un paramètre est une valeur choisie avant l'entraînement, qui décrit comment le modèle est construit. Il est enregistré une seule fois par exécution et ne change pas pendant celle-ci. Exemple : n_estimators = 300 ou max_depth = 12 pour la forêt aléatoire.
+
+Une métrique est une mesure calculée après (ou pendant) l'entraînement, qui juge le résultat. Elle peut être journalisée plusieurs fois (une valeur par époque, par exemple). Exemple : f1_test = 0,8636 pour l'exécution rf-300-12.
+
+On compare les exécutions sur leurs métriques, et on les reproduit grâce à leurs paramètres. L'autolog en donne une bonne illustration : la métrique training_f1_score vaut 1,0 alors que f1_test vaut 0,8636, ce qui signale un sur-apprentissage.
+
+
+2) Deux exécutions ont un F1 très proche mais des durees très différentes. Laquelle promouvez-vous, et pourquoi ?
+
+Nos exécutions donnent un exemple concret : rf-300-12 obtient F1 = 0,8636 en 6,2 s, rf-500-16 0,8669 en 7,0 s, et rf-600-24 0,8636 en 8,5 s. Un écart de 0,003 de F1 représente une ou deux transactions sur les 1 250 du jeu de test : il se situe dans le bruit de l'échantillonnage.
+
+Je promeus donc l'exécution la plus rapide et la plus simple, à F1 équivalent. Un modèle plus léger :
+  - s'entraîne et se réentraîne plus vite, et coûte moins cher en calcul ;
+  - prédit plus vite (latence d'une API de paiement) et occupe moins de mémoire ;
+  - sur-apprend moins (moins d'arbres, moins profonds).
+
+Je ne choisirais l'exécution la plus lente que si son gain était significatif (vérifié par validation croisée) et utile pour le métier.
+
+
+3) A quoi sert l'alias production plutot que le numéro de version dans le code du service d'inférence ?
+
+Le service d'inférence charge models:/fraude-tp1@production et non models:/fraude-tp1/1. L'alias est un pointeur que l'on déplace dans le registre :
+  - promouvoir une nouvelle version revient à déplacer l'alias, sans modifier ni redéployer le code du service ;
+  - le retour arrière est immédiat : on remet l'alias sur l'ancienne version ;
+  - la décision (quel modèle sert les clients) est séparée du code et tracée dans le registre ; elle peut être prise par une autre personne que le développeur.
+
+Avec un numéro de version écrit en dur, chaque nouveau modèle obligerait à modifier, tester et redéployer le service.
+
+
+4) Que contient exactement le fichier .dvc, et pourquoi Git ne doit-il pas suivre le CSV lui-même ?
+
+Le fichier data/transactions.csv.dvc est un petit fichier texte (YAML) qui sert de pointeur vers les données. Le nôtre contient :
+
+    outs:
+    - md5: 21e203794a21e494f757ce4d886c6265
+      size: 86374
+      hash: md5
+      path: transactions.csv
+
+C'est-à-dire l'empreinte md5 du contenu, sa taille en octets et le chemin du fichier. Les données elles-mêmes sont dans le cache DVC (.dvc/cache), rangées sous leur empreinte, et dans le stockage distant après dvc push.
+
+Git ne doit pas suivre le CSV lui-même car :
+  - Git est fait pour du texte de petite taille : chaque version d'un gros fichier est conservée intégralement et pour toujours dans .git (voir le TP 4) ;
+  - les différences ligne à ligne d'un jeu de données sont illisibles et inutiles en revue ;
+  - des données parfois sensibles se retrouveraient copiées chez tous ceux qui clonent le dépôt.
+
+Git versionne donc le pointeur, et DVC le contenu.
+
+
+5) Citez deux informations qu'il faudrait journaliser en plus pour qu'une exécution soit vraiment reproductible.
+
+Deux informations indispensables, en plus des paramètres et des métriques :
+  - le commit Git du code d'entraînement (src/train.py), pour retrouver exactement le code exécuté ;
+  - la version des données, c'est-à-dire l'empreinte md5 du fichier .dvc, pour réentraîner sur les mêmes lignes.
+
+Il faudrait aussi journaliser la graine aléatoire (random_state = 42, utilisée pour le découpage et la forêt, mais écrite dans le code et non enregistrée comme paramètre) et l'environnement (versions de Python et de scikit-learn, fichier requirements.txt). Le TP 3 ajoute justement le commit et la version des données comme tags de chaque exécution.
+
+
+==========================================================================================
+TP 2 — Mettre en œuvre un pipeline MLOps simple
+Questions du compte rendu · 6 questions
+==========================================================================================
+
+1) Pourquoi l'étape d'entraînement ne doit-elle jamais refaire elle-même le découpage train / test ?
+
+Le découpage est fait une seule fois, par l'étape preparer, qui écrit data/prepare/train.csv et data/prepare/test.csv. Les étapes suivantes lisent ces fichiers. Si entrainer refaisait son propre découpage :
+  - rien ne garantirait qu'il soit identique à celui qu'utilise evaluer (autre graine, autre version de bibliothèque, autre proportion) ;
+  - des lignes du test pourraient alors servir à l'entraînement : c'est une fuite de données, et le F1 mesuré serait trop optimiste ;
+  - chaque étape ne ferait plus une seule chose, et DVC ne pourrait plus savoir quelle étape rejouer.
+
+Le découpage est une source unique de vérité, produite et versionnée par une seule étape.
+
+
+2) Quel intérêt y a-t-il à structurer les exécutions en parent et enfants plutôt qu'en une seule ?
+
+Dans notre expérience tp2-pipeline, une exécution parente pipeline regroupe trois exécutions enfants : preparer, entrainer et evaluer. Cette structure permet :
+  - de voir le statut et la durée de chaque étape, donc de repérer immédiatement celle qui échoue ou qui ralentit ;
+  - de ranger paramètres, métriques et artefacts à l'étape qui les produit ;
+  - de comparer des pipelines complets entre eux au niveau du parent (le F1 final, 0,8636), tout en pouvant descendre dans le détail ;
+  - de relancer ou d'analyser une seule étape sans tout mélanger.
+
+Une exécution unique entasserait tout au même endroit, sans savoir quelle étape a produit quoi.
+
+
+3) Le seuil de validation est fixé à 0,82. Comment le choisiriez-vous dans un vrai projet ?
+
+Dans un vrai projet, le seuil ne se choisit pas au hasard. Je le fixerais à partir de :
+  - la référence existante : le modèle actuellement en production, une règle métier ou un modèle simple (régression logistique). Un nouveau modèle doit faire au moins aussi bien, sur le même jeu de test ;
+  - le coût métier des erreurs, avec les équipes de la banque : une fraude manquée coûte beaucoup plus cher qu'une fausse alerte (le script seuil_cout.py du TP 3 utilise 1 000 MAD contre 50 MAD). Le critère peut alors porter sur le rappel minimal ou sur le coût total, plutôt que sur le seul F1 ;
+  - la variabilité de la mesure : un intervalle de confiance obtenu par validation croisée, pour ne pas refuser un bon modèle à cause d'un découpage malchanceux (question 6).
+
+Le seuil est ensuite écrit dans params.yaml et versionné, comme seuil_f1: 0.82.
+
+
+4) Que se passe-t-il si deux étudiants lancent le pipeline avec des params.yaml différents sans le versionner ?
+
+Les deux étudiants obtiennent des modèles et des F1 différents, sans aucun moyen de savoir pourquoi. Le code, lui, est identique.
+  - Personne ne peut dire quels hyperparamètres ont produit le modèle promu, ni le reconstruire ;
+  - un modèle peut passer le seuil de validation chez l'un et échouer chez l'autre ;
+  - dvc.lock ne correspond plus à params.yaml, et les résultats deviennent impossibles à comparer ou à auditer ;
+  - MLflow garde les paramètres de chaque exécution, mais le fichier qui les a produits est perdu.
+
+La solution est de versionner params.yaml et dvc.lock dans Git, et de faire passer tout changement de paramètre par un commit (ou une revue de code).
+
+
+5) Quelle étape du pipeline serait la plus coûteuse sur un vrai jeu de données, et que cela implique-t-il ?
+
+Sur notre petit jeu (5 000 lignes), chaque étape dure environ 2,6 s. Sur un vrai jeu (des millions de transactions), l'étape la plus coûteuse serait l'entraînement : 300 arbres de profondeur 12, et plus encore une recherche d'hyperparamètres. La préparation peut aussi devenir lourde (lecture, jointures et nettoyage de gros volumes).
+
+Conséquences :
+  - ne rejouer que les étapes dont les entrées ont changé, grâce au cache de DVC (TP 4) ;
+  - prévoir des ressources dédiées (machine plus puissante, GPU, cluster) et planifier l'entraînement en heures creuses (TP 7) ;
+  - travailler sur un échantillon pendant le développement ;
+  - suivre la durée de chaque étape (les exécutions enfants la donnent) pour détecter les dérives de coût.
+
+
+6) Avec stratify=df['fraude'], le F1 passe de 0,8636 à 0,7849. Le modèle est-il devenu moins bon ? Que mesure-t-on réellement ?
+
+Non, le modèle n'est pas devenu moins bon. L'algorithme et les paramètres sont les mêmes ; c'est le jeu de test qui a changé. Avec la stratification, ce ne sont plus les mêmes 1 250 transactions, ni les mêmes fraudes, qui servent à l'évaluation.
+
+On mesure donc la performance du modèle sur un échantillon donné. L'écart de 0,8636 à 0,7849 montre surtout la forte variance de cette mesure sur un petit jeu déséquilibré (environ 11 % de fraudes), où quelques fraudes de plus ou de moins déplacent le F1 de plusieurs points.
+
+Conséquences :
+  - on ne compare des F1 que sur le même découpage, d'où le retrait de stratify pour rester comparable aux TP 1 et 3 ;
+  - pour estimer la vraie performance, il faut une validation croisée stratifiée (moyenne et écart-type sur k découpages) ;
+  - un seuil de 0,82 appliqué à un seul découpage est fragile.
+
+
+==========================================================================================
+TP 3 — Enregistrer modèles et artefacts dans MLflow
+Questions du compte rendu · 5 questions
+==========================================================================================
+
+1) Citez trois éléments contenus dans le dossier model en plus du fichier sérialisé, et leur utilite.
+
+Le dossier model de notre exécution rf-300-12 contient, en plus de model.skops (le modèle sérialisé) :
+  - MLmodel : la carte d'identité du modèle. Il donne les « saveurs » disponibles (sklearn, python_function), la façon de le charger, la version de scikit-learn (1.9.1), la signature, la taille et l'identifiant de l'exécution ;
+  - requirements.txt, conda.yaml et python_env.yaml : l'environnement nécessaire (Python 3.13.14, MLflow 3.16.1, scikit-learn 1.9.1), pour recréer exactement les mêmes bibliothèques au déploiement ;
+  - input_example.json et serving_input_example.json : un exemple d'entrée, qui documente le format attendu et sert à tester le service.
+
+
+2) Quelle est la différence entre une version et un alias ? Pourquoi le service d'inférence utilise-t-il un alias ?
+
+Une version est un instantané numéroté et immuable du modèle (fraude v1, v2, v3) : son contenu ne change jamais. Un alias est un nom déplaçable qui pointe vers une version. Dans notre registre, production pointe vers la v1 et staging vers la v2.
+
+Le service utilise models:/fraude@production :
+  - promouvoir un modèle, c'est déplacer l'alias, sans changer ni redéployer le code ;
+  - le retour arrière consiste à remettre l'alias sur l'ancienne version ;
+  - le code ne dépend pas d'un numéro qui change à chaque entraînement.
+
+
+3) Vous devez expliquer une decision prise il y a six mois. Quelles informations journalisées mobilisez-vous ?
+
+Je pars de la version du modèle qui portait l'alias production à la date de la décision, puis je remonte à son exécution (run_id). J'y retrouve :
+  - les paramètres (n_estimators, max_depth) et les métriques (F1 0,8636, précision 0,8769, rappel 0,8507) qui justifiaient la promotion ;
+  - les artefacts : matrice de confusion, modèle avec sa signature et son environnement ;
+  - les tags : commit Git, version du jeu de données, auteur. Ils permettent de récupérer le code (git checkout) et les données exactes (dvc checkout) ;
+  - l'historique du registre : qui a promu quelle version, et quand.
+
+Je recharge alors ce modèle et je rejoue la prédiction sur les données du dossier concerné, pour retrouver la même probabilité. Il faudrait aussi avoir journalisé l'entrée et la sortie de la décision au moment où elle a été prise.
+
+
+4) Pourquoi journaliser le commit Git et la version du jeu de données comme tags de l'exécution ?
+
+MLflow enregistre les paramètres et les métriques, mais ni le code ni le contenu des données. Les tags commit et jeu_de_donnees (« transactions v1 » dans nos exécutions du TP 3) relient chaque exécution :
+  - au code exact : on peut le retrouver par git checkout sur ce commit ;
+  - aux données exactes : on peut les retrouver par dvc checkout.
+
+Sans eux, deux exécutions aux paramètres identiques mais aux résultats différents seraient inexplicables : on ne saurait pas si le code ou les données ont changé. Les tags permettent aussi de filtrer les exécutions dans l'interface (par exemple toutes celles faites sur les données v2), et rendent un audit possible.
+
+
+5) Quel est l'intérêt de la signature du modèle pour l'équipe qui developpera l'API au TP 10 ?
+
+La signature est le contrat d'entrée et de sortie du modèle. La nôtre indique quatre colonnes obligatoires : montant (double), anciennete, freq_24h et nuit (entiers), et une sortie entière (la classe). Pour l'équipe de l'API :
+  - elle sait exactement quels champs et quels types exposer, sans lire le code d'entraînement. Le schéma Transaction de l'API du TP 10 reprend ces quatre champs ;
+  - MLflow vérifie automatiquement les entrées au chargement par pyfunc : une colonne manquante ou mal typée est refusée au lieu de produire une prédiction fausse ;
+  - avec l'exemple d'entrée, elle peut écrire la documentation et les tests de l'API ;
+  - un nouveau modèle dont la signature change est repéré avant le déploiement.
+
+
+==========================================================================================
+TP 4 — Versionner données et expérimentations avec DVC
+Questions du compte rendu · 5 questions
+==========================================================================================
+
+1) Pourquoi la taille du depot .git ne redescend-elle pas après suppression du gros fichier ?
+
+Le commit du fichier data/gros.csv (32 Mo) a créé un objet compressé dans .git/objects. git reset --hard HEAD~1 déplace seulement la branche vers le commit précédent ; il ne supprime aucun objet :
+  - le commit annulé reste référencé par le reflog (90 jours par défaut), justement pour pouvoir le récupérer ;
+  - Git ne supprime un objet inaccessible qu'au passage du ramasse-miettes (git gc), après un délai de grâce.
+
+Pour vraiment récupérer la place, il faudrait git reflog expire --expire=now --all puis git gc --prune=now. Si le commit avait été poussé, il faudrait en plus réécrire l'historique de tous les clones. D'où la règle : ne jamais commiter de gros fichiers de données dans Git.
+
+
+2) Que contient le fichier .dvc, et où se trouvent réellement les données ?
+
+Le fichier .dvc contient l'empreinte md5 des données, leur taille et leur chemin (pour nous : 21e20379…6265, 86 374 octets, transactions.csv). Les données se trouvent réellement :
+  - dans le dossier de travail (data/transactions.csv), pour être utilisées par les scripts ;
+  - dans le cache DVC, .dvc/cache/files/md5/21/e20379…, rangées sous leur empreinte : une version par contenu différent ;
+  - dans le stockage distant configuré au TP 4 (remote local, commit « chore: remote DVC local »), après dvc push.
+
+
+3) Un collegue lance git checkout v1 mais oublie dvc checkout. Que risque-t-il concretement ?
+
+Le code, params.yaml et les fichiers .dvc et dvc.lock reviennent à la v1, mais les données du dossier de travail restent celles de la v2. Le collègue travaille donc sur des données qui ne correspondent pas au code, sans aucun message d'erreur.
+
+Notre projet en donne un exemple concret : les montants de la v2 valent ceux de la v1 multipliés par 1,3. Avec le modèle entraîné sur la v2, le dossier de Mme Benali (1 800 MAD) donne 0,6738 au lieu de 0,8899. Le collègue obtiendrait des métriques et des prédictions fausses, pourrait commiter un dvc.lock incohérent, et ne parviendrait pas à reproduire un ancien résultat.
+
+dvc status signalerait que les données ont changé. Il faut toujours faire git checkout puis dvc checkout.
+
+
+4) Vous modifiez uniquement max_depth. Pourquoi l'étape de préparation n'est-elle pas rejouee ?
+
+DVC compare, pour chaque étape, les empreintes de ses dépendances et la valeur de ses paramètres avec celles qui sont enregistrées dans dvc.lock. L'étape preparer dépend de src/preparer.py, data/transactions.csv et du paramètre preparation.test_size : rien de cela n'a changé, donc DVC la saute (« didn't change, skipping »).
+
+entrainer déclare le paramètre entrainement.max_depth : elle est rejouée. evaluer dépend de models/model.pkl, qui vient de changer : elle est rejouée aussi. On gagne ainsi le temps de toutes les étapes inchangées, ce qui compte sur de gros volumes.
+
+
+5) DVC et MLflow se recouvrent-ils ? Precisez ce que chacun apporte et pourquoi on utilise les deux.
+
+Ils se recouvrent peu, car ils répondent à deux questions différentes.
+  - DVC répond à « avec quelles données et quel code ce fichier a-t-il été produit ? ». Il versionne les données et les modèles comme des fichiers, à côté de Git, et rend le pipeline reproductible (dvc.yaml, dvc.lock, cache, dvc repro).
+  - MLflow répond à « quelle expérience a donné le meilleur résultat, et quel modèle sert en production ? ». Il suit les exécutions (paramètres, métriques, artefacts, comparaison dans l'interface), et gère le registre (versions, alias) et le déploiement (format MLmodel, environnement).
+
+Leurs fonctions se recoupent un peu (dvc exp suit aussi des métriques, MLflow peut enregistrer des jeux de données), mais on utilise les deux. DVC garantit la reproductibilité des données et du pipeline ; MLflow assure la traçabilité des expériences et le cycle de vie du modèle. Les tags (commit, version des données) font le lien entre eux.
+
+
+==========================================================================================
+TP 5 — Explorer les plateformes AutoML et low-code
+Questions du compte rendu · 7 questions
+==========================================================================================
+
+1) Dans Orange, le kNN obtient 0,904 d'exactitude (CA) mais 0,478 de F1. Expliquez cet écart, puis pourquoi la normalisation le fait passer à 0,780.
+
+Les classes sont déséquilibrées : environ 11 % de fraudes dans nos données. Un modèle qui répond presque toujours « normale » obtient déjà près de 89 % d'exactitude (CA) tout en ratant la plupart des fraudes. Le F1 ne regarde que la classe fraude (précision et rappel) : 0,478 montre que le kNN en détecte mal la majorité, ce que l'exactitude masque.
+
+Le kNN classe une transaction d'après ses voisins les plus proches, au sens de la distance euclidienne. Sans normalisation, le montant (des milliers de MAD) écrase les autres variables : nuit vaut 0 ou 1, freq_24h quelques unités. Les « voisins » sont donc choisis presque uniquement sur le montant. La normalisation met toutes les variables à la même échelle, les distances retrouvent un sens, et le F1 passe à 0,780.
+
+
+2) Sans « Replicable training », le F1 de la forêt aléatoire change d'une exécution à l'autre. Pourquoi est-ce un problème en MLOps ? Citez le réglage équivalent dans KNIME et dans scikit-learn / FLAML.
+
+En MLOps, un résultat doit être reproductible. Si le F1 change à chaque exécution :
+  - on ne sait plus si une amélioration vient d'un réglage ou du hasard, et comparer des exécutions n'a plus de sens ;
+  - un modèle peut passer ou échouer au seuil de validation selon le tirage, ce qui rend les tests automatiques instables ;
+  - on ne peut pas reconstruire à l'identique un modèle en production pour un audit.
+
+Réglages équivalents :
+  - KNIME : l'option de graine fixe (« Static random seed » ou « Use random seed ») des nœuds Random Forest Learner et Partitioning ;
+  - scikit-learn : random_state=42 (découpage et modèle) ;
+  - FLAML : le paramètre seed de AutoML.fit. Il ne suffit pas à lui seul : un budget en secondes dépend aussi de la vitesse du poste. Nos recherches de 10, 60 et 120 s ont donné 0,8359, 0,8636 et 0,8308 : un budget plus long n'a pas donné un meilleur modèle.
+
+
+3) Matrice du Gradient Boosting (Orange) : 29 fraudes manquées, 15 fausses alertes. Laquelle de ces erreurs coûte le plus cher à une banque ? Quel réglage permettrait de déplacer l'équilibre ?
+
+Les 29 fraudes manquées (faux négatifs) coûtent le plus cher. La banque perd le montant de la fraude, doit souvent rembourser le client, et sa réputation en souffre. Une fausse alerte coûte une vérification et un désagrément pour le client : ordre de grandeur 1 000 MAD contre 50 MAD dans notre script seuil_cout.py.
+
+Pour déplacer l'équilibre, on abaisse le seuil de décision sous 0,5 : on signale une fraude dès que sa probabilité dépasse par exemple 0,3. Cela réduit les fraudes manquées au prix de quelques fausses alertes de plus. Le seuil se choisit en minimisant le coût total sur le jeu de test (widget ROC Analysis dans Orange, ou seuil_cout.py). On peut aussi pondérer les classes à l'entraînement, ou choisir un modèle sur le rappel plutôt que sur l'exactitude.
+
+
+4) Pourquoi KNIME exige-t-il le nœud Number to String ? Quel est le geste équivalent dans Orange, et que se passe-t-il si on l'oublie ?
+
+Dans le CSV, la colonne fraude contient 0 et 1 : KNIME la lit comme un nombre. Or ses nœuds de classification exigent une colonne cible nominale (texte). Sans conversion, la colonne n'apparaît pas comme classe possible, ou le problème est traité comme une régression. Number to String transforme 0 et 1 en catégories.
+
+Le geste équivalent dans Orange se fait dans le widget File : déclarer fraude de type categorical et de rôle target. Si on l'oublie, Orange voit une cible numérique : il entraîne des modèles de régression et affiche des MSE et RMSE au lieu de l'exactitude et du F1. Les résultats ne répondent alors plus à la question posée.
+
+
+5) Comparez le composant AutoML de KNIME et FLAML : qu'est-ce qui est automatisé, qu'est-ce qui reste à votre charge, et quelle trace de la recherche chacun laisse-t-il ?
+
+Automatisé
+  - Composant AutoML de KNIME : choix entre plusieurs algorithmes, réglage d'hyperparamètres et sélection du meilleur, mais aussi la préparation : notre export models/knime-automl contient les nœuds Missing Value, Normalizer, Column Filter et un prédicteur XGBoost.
+  - FLAML : recherche économe du meilleur algorithme (LightGBM, XGBoost, forêts…) et de ses hyperparamètres, dans un budget de temps, selon la métrique choisie (F1).
+
+À notre charge (pour les deux)
+  - Définir le problème et la cible, choisir la métrique, nettoyer les données et construire les variables, choisir le découpage et le budget, valider sur un jeu de test indépendant, interpréter le modèle, puis le versionner, le déployer et le surveiller.
+
+Trace laissée
+  - Composant AutoML de KNIME : un tableau de résultats et un sous-workflow exportable. L'historique des essais est moins détaillé et n'est pas suivi hors de KNIME.
+  - FLAML : un journal de chaque essai (reports/flaml.log : modèle, configuration, perte de validation, temps), plus l'exécution enregistrée dans MLflow (tp5-automl : budget, modèle retenu, F1, durée).
+
+
+6) Comment versionneriez-vous fraude-tp5.ows, tp5-fraude.knwf et fraude-gb.pkcls (TP 4 et 4 bis) ? Que manque-t-il à Orange et à KNIME Analytics Platform pour servir le modèle en production ?
+
+  - fraude-tp5.ows est un fichier XML texte : il se versionne dans Git, où ses modifications restent lisibles.
+  - tp5-fraude.knwf (archive compressée) et fraude-gb.pkcls (modèle Orange sérialisé, 316 Ko) sont des binaires : en vrai projet, on les met dans DVC (dvc add puis dvc push), et seuls leurs fichiers .dvc vont dans Git, avec une étiquette de version reliée à la version des données. Dans ce dépôt, ces petits fichiers ont été commités directement.
+
+Pour servir le modèle en production, il manque à Orange et à KNIME Analytics Platform :
+  - un service web (API REST) : KNIME l'offre seulement avec son serveur payant (Business Hub) ;
+  - un registre de modèles avec alias, l'authentification, la montée en charge et la surveillance ;
+  - un environnement figé : un .pkcls ne se relit qu'avec la même version d'Orange.
+
+
+7) Le réglage manuel (0,8669) et FLAML (0,8636) battent Orange et KNIME sur ce jeu. Cela remet-il en cause l'intérêt du low-code ? Pour quel public et quel usage le recommanderiez-vous ?
+
+Non. Les écarts de F1 restent faibles (quelques centièmes), et ils tiennent surtout aux réglages par défaut des blocs, pas au principe du low-code. L'intérêt du low-code n'est pas de battre le code sur le score, mais :
+  - d'explorer vite : comparer plusieurs modèles et visualiser les données en quelques minutes, sans programmer ;
+  - de rendre le processus visible et compréhensible pour des non-développeurs ;
+  - de servir de support d'enseignement et de prototype.
+
+Je le recommanderais aux analystes métier (fraude, risque) et aux étudiants, pour l'exploration, les prototypes et les preuves de concept. Pour un service de production critique, en temps réel, versionné et surveillé, je garderais une chaîne codée (scikit-learn ou FLAML, MLflow, DVC).
+
+
+==========================================================================================
+TP 6 — Créer et déployer un modèle via une plateforme AutoML
+Questions du compte rendu · 6 questions
+==========================================================================================
+
+1) Le modèle retenu par H2O est un Stacked Ensemble. Qu'est-ce que c'est, et qu'est-ce que cela change pour expliquer une décision à un client dont la carte a été bloquée ?
+
+C'est un modèle qui en empile plusieurs : 10 modèles de base (GBM, DRF, XRT, GLM) font chacun une prédiction, puis un méta-modèle (un GLM) apprend à combiner ces prédictions. Pour un client dont la carte est bloquée, on ne peut plus répondre simplement « montant élevé et transaction de nuit ». Il faut un outil d'explication a posteriori (SHAP), plus lourd et plus difficile à justifier auprès d'un régulateur. Le gain est pourtant faible : +0.0014 d'AUC par rapport à GBM_1.
+
+
+2) Pourquoi avoir fixé max_models, seed et exclu Deep Learning ? Qu'aurait-on perdu avec max_runtime_secs=60 (voir la slide 10 de la partie 5) ?
+
+Un budget en nombre de modèles et une graine fixe donnent le même classement à chaque exécution. Nous l'avons vérifié : sur deux lancements, les scores sont identiques au millionième près. Deep Learning est exclu parce que son entraînement multi-thread n'est pas reproductible. Avec max_runtime_secs=60, le nombre de modèles entraînés dépendrait de la vitesse et de la charge du poste : « deux exécutions, deux scores ».
+
+
+3) La latence du modèle H2O est environ 50 fois celle du modèle FLAML pour la même décision. D'où vient cet écart ? Quel modèle choisiriez-vous pour autoriser un paiement en temps réel ?
+
+Pour chaque appel, le service H2O convertit le DataFrame en H2OFrame, l'envoie au serveur Java, qui calcule 10 modèles puis le méta-GLM, et le résultat refait le chemin inverse. Cela fait deux sauts réseau, deux conversions de format et 11 modèles à calculer. FLAML prédit en mémoire avec un seul LightGBM. Pour autoriser un paiement en temps réel, on choisit FLAML : environ 10 ms au p95, contre 270 à 460 ms pour H2O.
+
+
+4) À l'étape 7, que révèle le message « Object ... not found » sur l'architecture du service H2O ? Comment détecteriez-vous automatiquement cette panne (TP 7) ?
+
+Elle montre que le service dépend d'un objet stocké dans la mémoire d'un autre processus. Pour la détecter, il faut une sonde de santé qui envoie une vraie prédiction connue toutes les N secondes et vérifie le code 200 et la classe attendue. Un simple /ping ne suffit pas. En cas d'échec, la sonde déclenche une alerte et un redémarrage automatique. Il faut aussi surveiller le taux de réponses 4xx/5xx (voir le TP 7).
+
+
+5) Le réglage manuel du TP 3 a le meilleur F1. Quel modèle déploieriez-vous en production, et sur quels critères autres que le F1 ?
+
+Le F1 seul ne suffit pas pour décider. Les écarts de F1 ne sont que de quelques centièmes, alors que les écarts d'exploitation sont d'un ordre de grandeur. Je déploierais FLAML / LightGBM : il est rapide, pèse 43 Ko, reste explicable et n'a pas besoin de serveur Java. Le modèle H2O est écarté : c'est le plus lent, il dépend d'un serveur externe et il tombe en panne quand ce serveur redémarre.
+
+
+6) Que faut-il conserver pour pouvoir reconstruire à l'identique le modèle H2O dans deux ans ?
+
+  - Le script src/h2o_automl.py versionné dans Git, avec ses paramètres.
+  - Les données exactes versionnées avec DVC, et le découpage (test_size=0.25, random_state=42).
+  - Les versions exactes d'H2O (3.46.0.12), de Java 17, de Python, de MLflow et des bibliothèques (pip freeze).
+  - L'OS : sous Windows, XGBoost est absent et le classement diffère de celui obtenu sous Linux.
+  - L'artefact binaire du modèle dans le registre MLflow, car l'export MOJO autonome est réservé à l'édition commerciale.
+
+
+==========================================================================================
+TP 7 — Automatiser les workflows MLOps
+Questions du compte rendu · 7 questions
+==========================================================================================
+
+1) Quelle différence de rôle entre un orchestrateur (Prefect), un outil d'automatisation low-code (Node-RED) et une chaîne d'intégration continue ?
+
+L'orchestrateur (Prefect) gère l'exécution de traitements de données et de ML : découpage en tâches, dépendances, réessais, planification et historique des exécutions. L'outil low-code (Node-RED) relie des systèmes en réagissant à des événements ; construit à la souris, il sert de colle entre un bouton, une API, un service et une alerte. La CI agit sur le code et non sur les données : à chaque commit, elle vérifie que le code est correct (tests, qualité) avant qu'il soit fusionné ou déployé. Ils interviennent donc à des moments différents : au changement de code (CI), à l'heure prévue (orchestrateur), à un événement métier ou technique (low-code).
+
+
+2) Le workflow échoue à 6 h du matin un lundi. Comment l'équipe l'apprend-elle, et que doit-elle trouver ? Comment Node-RED pourrait-il aider ?
+
+En l'état, l'équipe ne l'apprend que si quelqu'un ouvre l'interface Prefect, où l'exécution apparaît en rouge. Il faut une notification active : une Automation Prefect déclenchée sur l'état Failed qui envoie un e-mail ou un message Slack/Teams. Dans l'exécution, l'équipe doit trouver la tâche en échec (rejouer_pipeline ou valider), le message d'erreur, les journaux, les réessais tentés, les paramètres et la version des données, et vérifier qu'aucun modèle n'a été promu. Node-RED peut interroger périodiquement l'API Prefect (/api/flow_runs/filter sur l'état FAILED) ou recevoir un webhook d'une automation, puis router l'alerte vers le bon canal et proposer un bouton « relancer » une fois la cause corrigée.
+
+
+3) Pourquoi avoir mis deux réessais sur la tâche de pipeline, mais aucun sur la tâche de validation ?
+
+Un échec de dvc repro peut être transitoire (fichier verrouillé, disque ou réseau momentanément indisponible, remote DVC injoignable) : réessayer a une chance de réussir. La validation est déterministe : avec les mêmes métriques, F1 < seuil donnera toujours le même résultat. La réessayer ne changerait rien, retarderait l'alerte et pourrait masquer un vrai problème ; son échec est une décision métier (« modèle refusé »), pas un incident technique.
+
+
+4) Le bouton du flux 1 permet à n'importe qui de relancer le réentraînement. Quels risques voyez-vous, et quelles protections ajouteriez-vous ?
+
+Risques : réentraînements abusifs ou répétés qui consomment les ressources et saturent le worker, exécution sur des données en cours de modification, runs concurrents, absence de traçabilité ; de plus, l'éditeur Node-RED et l'API Prefect sont ouverts sans authentification, donc n'importe qui sur le réseau peut modifier le flux ou appeler l'API directement.
+
+Protections : authentification de l'éditeur Node-RED (adminAuth) et de l'API Prefect ; écoute limitée à 127.0.0.1 ou reverse proxy ; limite de concurrence à 1 sur le déploiement ou le work pool ; nœud delay en limitation de débit ou confirmation ; journalisation de l'auteur dans les tags du run. Enfin, la règle de qualité reste obligatoire : un run lancé à tort ne peut pas promouvoir un mauvais modèle.
+
+
+5) Expliquez l'incident de la règle « otherwise » (étape 8). Quelle leçon en tirer pour toute surveillance automatique ?
+
+Quand le service est tombé, le nœud http request a levé une erreur (captée par catch) mais a aussi transmis le message avec le texte de l'erreur dans msg.payload. Ce message n'ayant pas de predictions[0] égal à 1, il est parti dans « otherwise » et s'est affiché comme « Transaction normale » : la panne était présentée comme un cas normal. Avec == 0, seul un vrai 0 est normal.
+
+Leçon : une surveillance doit traiter explicitement les cas attendus et considérer tout le reste comme anormal (fail-safe, liste blanche plutôt que branche par défaut), et il faut tester le cas de panne, pas seulement le cas nominal : une surveillance rassurante pendant une panne est pire qu'aucune surveillance.
+
+
+6) Quels avantages et quels risques voyez-vous à configurer un flux dans une interface graphique plutôt que dans un fichier versionné ? L'export JSON règle-t-il tous les problèmes ?
+
+Avantages : prise en main rapide, accessible aux non-développeurs, flux visuel facile à expliquer, test immédiat (bouton inject, barre Debug).
+
+Risques : modifications directes en production sans revue, pas d'historique par défaut, pas de tests automatisés, configuration dispersée dans des fenêtres (URL, identifiants, chemins absolus), dérive entre ce qui tourne et ce qui est documenté.
+
+L'export JSON ne règle pas tout : il faut penser à exporter après chaque modification ; le JSON est verbeux et ses diffs (positions x/y, identifiants) sont peu lisibles en revue ; il contient des valeurs propres au poste (id du déploiement, chemin C:/Users/…) ; les secrets sont dans un fichier séparé (flows_cred.json) ; et il ne garantit pas que les nœuds additionnels de la palette sont installés. Le mode Projects de Node-RED (intégration Git) et les variables d'environnement réduisent ces risques.
+
+
+7) Quel événement, autre qu'une date ou un clic, pourrait déclencher le réentraînement ? Comment le détecteriez-vous ?
+
+  - Arrivée de nouvelles données : nouveau transactions.csv ou nouveau hash dans transactions.csv.dvc, détecté par un nœud Node-RED watch sur le dossier, un webhook du stockage ou un trigger d'événement Prefect.
+  - Dérive des données : la distribution des entrées en production (montant, nuit, freq_24h) s'écarte de celle de l'entraînement ; un job calcule régulièrement un test statistique (PSI, Kolmogorov-Smirnov, rapport Evidently) sur les requêtes journalisées et appelle create_flow_run au-delà d'un seuil.
+  - Baisse de performance réelle : quand les étiquettes arrivent (fraudes confirmées), le F1 de production est recalculé ; s'il passe sous 0,82, le réentraînement est déclenché.
+  - Changement de code ou de paramètres : un commit sur src/ ou params.yaml déclenche la CI, qui lance à son tour le pipeline.
+
+
+==========================================================================================
+TP 8 — Appliquer des techniques XAI
+Questions du compte rendu · 9 questions
+==========================================================================================
+
+1) Rédigez la phrase destinée à Mme Benali, puis le contrefactuel que vous lui proposeriez. Pourquoi pas « ayez 92 mois d'ancienneté » ?
+
+« Votre paiement de 1 800 MAD a été mis en attente surtout parce qu'il a été fait de nuit et que son montant est élevé ; le même paiement fait en journée aurait été accepté. » Le contrefactuel « payez de jour » (P = 0,098) est actionnable. « Ayez 92 mois d'ancienneté » ne l'est pas : la cliente n'a aucune prise sur ce levier, sauf attendre plus de 5 ans. Il ne l'aide pas aujourd'hui, peut paraître discriminant envers les clients récents, et s'appuie sur une variable dont la contribution LIME est instable.
+
+
+2) MDI, permutation et SHAP global donnent-ils le même classement ? Expliquez la différence sur nuit entre MDI (0,093) et permutation (0,193).
+
+Les trois méthodes placent toutes le montant en tête. Ensuite elles divergent : MDI donne anciennete > freq_24h > nuit, la permutation freq_24h ≈ anciennete > nuit, SHAP anciennete ≈ nuit ≈ freq_24h. Ces trois variables sont proches et leurs écarts restent dans l'écart-type.
+
+Sur nuit, le MDI (0,093) mesure la baisse d'impureté sur les données d'entraînement. Il est biaisé en faveur des variables continues à nombreux seuils possibles, comme le montant, alors qu'une variable binaire ne peut être coupée qu'une fois par branche. La permutation (0,193) mesure la perte de F1 sur le test quand on brouille nuit. Elle capte l'effet réel de nuit, en particulier son interaction avec le montant, d'où une importance double.
+
+
+3) LIME : quelles contributions sont stables, lesquelles changent de signe ? Quelle règle adopter avant de communiquer une explication à un client ?
+
+Montant (+0,38 à +0,50) et nuit (+0,18 à +0,25) sont stables en signe et en rang. L'ancienneté (500 voisins : −0,007 / +0,060) et freq_24h (2 000 voisins : −0,037 / +0,012) changent de signe. Règle à adopter : répéter l'explication avec plusieurs graines et plusieurs tailles de voisinage, ne communiquer au client que les facteurs dont le signe et le rang sont stables, et les recouper avec une méthode exacte (SHAP).
+
+
+4) À l'étape 7, quelle information a révélé la fuite, et pourquoi un F1 de 0,93 aurait-il dû alerter ?
+
+C'est l'importance par permutation qui l'a révélée : statut_enquete pèse 0,754, plus de deux fois et demie le montant. Or c'est une variable connue seulement après l'enquête, donc indisponible au moment de la décision. Le F1 de 0,93 (+7 points d'un coup, sans nouvelle information légitime) aurait dû alerter : aucun ajout de variable connue avant la décision ne justifie un tel saut. Un score trop beau doit faire chercher une fuite.
+
+
+5) La logistique avec log(montant) atteint 0,8593 contre 0,8636 pour la forêt. Quel modèle mettriez-vous en production pour bloquer des paiements, et pourquoi ?
+
+Je mettrais en production la logistique avec log(montant), ou l'EBM. L'écart de F1 (0,8593 contre 0,8636, soit 0,004) représente quelques transactions sur 1 250, dans le bruit d'échantillonnage. En échange, l'explication est exacte et stable, les coefficients sont auditables (x 0,928 par mois d'ancienneté, x 4,76 par transaction en 24 h) et le comportement est monotone. C'est ce qu'exige une décision qui bloque le paiement d'un client (droit à l'explication, loi 09-08). Le blocage reste soumis à une revue humaine.
+
+
+6) Le modèle ne voit pas le groupe. Pourquoi les clients honnêtes du groupe B ont-ils deux fois plus de fausses alertes ? Quelle métrique d'équité choisiriez-vous, et pourquoi ?
+
+Le modèle ne voit pas le groupe, mais il voit l'ancienneté, une variable proxy : le groupe B est surreprésenté chez les clients récents (anciennete < 24 mois), que le modèle juge plus risqués. Les honnêtes du groupe B ressemblent donc davantage aux profils signalés, d'où deux fois plus de fausses alertes.
+
+Je choisirais l'écart de taux de fausses alertes (parité des FPR, une composante de l'« equalized odds »). Le préjudice principal est le blocage injustifié d'un client honnête. La parité démographique (même taux d'alerte) ne convient pas, car les taux réels de fraude diffèrent (8,1 % contre 15,5 %). Le rappel est déjà quasi égal (écart 0,009).
+
+
+7) Orange partage la contribution de nuit entre deux colonnes et H2O donne des log-cotes : comment comparer honnêtement des explications venant d'outils différents ?
+
+Il faut se ramener à une base commune :
+  - même modèle, même découpage et même fond de référence quand c'est possible ;
+  - regrouper les colonnes issues d'une même variable (nuit=0 + nuit=1 = +0,35 dans Orange) ;
+  - ne pas additionner des log-cotes avec des probabilités : comparer les rangs, les signes et les parts relatives de chaque variable ;
+  - vérifier pour chaque outil que la somme des contributions redonne bien sa propre prédiction.
+
+Le diagnostic concorde partout : montant et nuit dominent, l'ancienneté joue un rôle secondaire et freq_24h est négligeable.
+
+
+8) Le garde-fou 1 de l'étape 14 repère statut_enquete par son nom. Si la colonne fautive s'appelait montant_verifie, quel garde-fou la détecterait encore ? Calculez la part de la variable en tête.
+
+Le garde-fou 1, fondé sur le nom, ne la verrait plus. Le garde-fou 2 la détecte encore : part de la variable en tête = 0,754 / (0,754 + 0,285 + 0,056 + 0,046 + 0,045) = 0,754 / 1,186 = 64 % > 60 %, donc modèle refusé. Ce seuil reste arbitraire. Il faut le compléter par un contrat de données (date de disponibilité de chaque colonne), une alerte sur un gain de F1 anormal et une comparaison avec les importances du modèle précédent.
+
+
+9) Quels éléments de ce TP permettraient de reconstituer la décision de Mme Benali dans six mois ?
+
+  - la version des données et du modèle (dvc.lock : md5 de transactions.csv v2 et de model.pkl) ;
+  - le commit Git des scripts et de params.yaml ;
+  - le run MLflow xai-foret-v1 (waterfall SHAP de Mme Benali, graphiques globaux, fiche modèle, F1 et écart d'équité) ;
+  - les entrées exactes du dossier (2 340 MAD v2 / 1 800 MAD v1, 30 mois, 4 transactions, nuit) avec la valeur de base et les contributions ;
+  - les versions des bibliothèques (scikit-learn 1.9.1, shap 0.54.1) ;
+  - les logs Prefect du garde-fou.
+
+En production, il faudrait enregistrer l'explication SHAP de chaque décision au moment où elle est prise.
+
+
+==========================================================================================
+TP 9 — Conteneuriser un modèle avec Docker et le déployer sur Kubernetes
+Questions du compte rendu · 8 questions
+==========================================================================================
+
+1) Expliquez la différence entre une image et un conteneur à partir de l'étape 1. Après une modification de api/main.py, que faut-il faire pour que le conteneur utilise le nouveau code ?
+
+L'image est un modèle figé en lecture seule (python:3.12-slim, fraude-api:1.0). Le conteneur est une instance en cours d'exécution de cette image, avec son propre état. À l'étape 1, la même image a servi à lancer trois conteneurs différents. essai est resté en Exited jusqu'au docker rm, alors que l'image est toujours là dans docker images.
+
+Après une modification de api/main.py, il faut reconstruire l'image (docker build), puis arrêter/supprimer l'ancien conteneur et en lancer un nouveau à partir de la nouvelle image. Un conteneur ne relit jamais le code du disque de la machine. Dans Kubernetes, il faut aussi kind load, puis kubectl set image.
+
+
+2) Pourquoi requirements.txt utilise-t-il == ? Que risquerait-on avec scikit-learn sans version, sachant que le modèle a été entraîné avec la 1.9.1 ?
+
+Le signe == fige chaque version : l'image reconstruite demain ou sur une autre machine contient exactement les mêmes bibliothèques. Sans version, pip installerait la dernière version de scikit-learn. Or un modèle picklé n'est garanti que pour la version qui l'a produit (1.9.1). On risquerait au mieux un avertissement InconsistentVersionWarning, au pire une erreur au joblib.load, ou des prédictions silencieusement différentes de 0,8899 (structure interne des arbres modifiée).
+
+
+3) Donnez vos deux durées de reconstruction de l'étape 9 et expliquez l'écart avec les notions de couche et de cache.
+
+Bon ordre ≈ 3,6 s, mauvais ordre ≈ 145 s (après la même modification du code). Chaque instruction produit une couche. Docker réutilise une couche tant que l'instruction et ses fichiers d'entrée sont identiques. Dès qu'une couche change, toutes les suivantes sont refaites. Avec le bon ordre, requirements.txt n'a pas changé : les couches COPY requirements.txt et pip install viennent du cache (CACHED), et seul COPY api/ est refait. Avec COPY . . en premier, toute modification du code invalide cette couche, donc aussi le pip install qui la suit.
+
+
+4) Quelle est la différence entre RUN et CMD ? Pourquoi --host 0.0.0.0 ? EXPOSE 8000 suffit-il à rendre le service joignable depuis votre machine ?
+
+RUN s'exécute pendant la construction et son résultat est figé dans une couche (installation des bibliothèques). CMD est la commande lancée au démarrage de chaque conteneur (uvicorn). --host 0.0.0.0 fait écouter uvicorn sur toutes les interfaces du conteneur. Avec 127.0.0.1 par défaut, il n'accepterait que les connexions venant de l'intérieur du conteneur, et le port publié ou la sonde Kubernetes tomberait sur « connection refused ». EXPOSE 8000 n'est qu'une documentation : il faut publier le port avec -p 8000:8000 (ou passer par un Service / port-forward dans Kubernetes) pour joindre le service depuis la machine.
+
+
+5) Quel est le rôle du Deployment, du Service et de l'étiquette app: fraude-api ? Que se passerait-il si le selector du Service indiquait app: fraude ?
+
+Le Deployment décrit l'état souhaité (2 pods de fraude-api:1.0, sondes, ressources). Il crée les pods via un ReplicaSet, les recrée s'ils disparaissent et pilote les mises à jour et les retours arrière. Le Service donne une adresse stable (http://fraude-api, ClusterIP) et répartit les requêtes entre les pods prêts. L'étiquette app: fraude-api fait le lien : le Deployment gère les pods qui la portent, et le Service envoie le trafic à ces mêmes pods. Avec selector: app: fraude, le Service ne trouverait aucun pod (aucun endpoint). Les pods tourneraient normalement, mais tous les appels à http://fraude-api échoueraient (connexion refusée ou délai dépassé).
+
+
+6) Pourquoi les pods passent-ils par 0/1 avant 1/1 ? Sans readinessProbe, que se serait-il passé pour les clients lors du déploiement de la version 2.1 ?
+
+0/1 signifie que le conteneur tourne mais que la readinessProbe (GET /health) n'a pas encore réussi : uvicorn démarre et charge le modèle. Le pod passe à 1/1 dès que /health répond 200, et c'est seulement alors qu'il reçoit du trafic. Sans readinessProbe, le pod 2.1 aurait été considéré comme prêt dès le démarrage du conteneur. Le Service lui aurait envoyé une partie des requêtes alors qu'il plantait en boucle : erreurs de connexion côté client. De plus, la mise à jour progressive aurait continué et arrêté les pods 2.0 sains, d'où une coupure totale du service au lieu des 0 erreur sur 648 requêtes mesurées.
+
+
+7) Combien d'erreurs le client a-t-il comptées pendant la mise à jour de l'étape 18 ? À quoi sert la ligne preStop ? (Facultatif : retirez-la, refaites une mise à jour et comparez.)
+
+Pendant la mise à jour : 0 erreur sur 429 requêtes (2 erreurs sur 469 si l'on compte les 40 s entières, survenues avant le set image). preStop: sleep 5 retarde l'arrêt du conteneur de 5 s. Pendant ce temps, le pod déjà en Terminating est retiré des endpoints du Service, et la mise à jour se propage à kube-proxy. Il termine donc les requêtes en cours au lieu de couper des connexions encore routées vers lui. Sans cette ligne, le cours a mesuré 7 erreurs sur 533 requêtes (essai facultatif non refait ici).
+
+
+8) Remplissez le tableau « avantage / mesure obtenue » pour la cohérence (0,8899 dans les trois environnements), la portabilité (étape 10) et l'évolutivité (étapes 15 à 17).
+
+  - Cohérence : P(fraude) de Mme Benali = 0,8899 sur la machine (TP 8), dans Docker (étape 7) et dans Kubernetes (étape 14). Même scikit-learn 1.9.1 dans l'image.
+  - Portabilité : image exportée en un fichier de 150 Mo, supprimée puis rechargée : même ID 02ffb3a91742. C'est aussi ce que fait kind load pour le cluster.
+  - Évolutivité : 2 → 4 pods en une commande (prêts en ~30 s). Requêtes réparties 70/62 puis 15/15/16/13, 0 erreur. Pod supprimé recréé en 2 s sans intervention.
+  - (Disponibilité) : mise à jour 1.0 → 2.0 : 429 requêtes, 0 erreur. Version 2.1 en panne : 648 requêtes, 0 erreur, puis retour arrière en une commande.
+
+
+==========================================================================================
+TP 10 — Construire, déployer et sécuriser l'API REST du modèle
+Questions du compte rendu · 9 questions
+==========================================================================================
+
+1) Pour montant=abc, Flask a répondu 500 et FastAPI 422 (étape 2). Lequel aide le développeur de l'application cliente, et pourquoi ?
+
+C'est le 422 de FastAPI qui aide le développeur du client. Il dit que l'erreur vient de sa requête (famille 4xx), dans un JSON lisible par programme, avec le champ fautif (loc: ["body","montant"]), le type d'erreur (float_parsing) et la valeur reçue ("abc"). Le développeur peut corriger son code ou afficher un message précis à l'utilisateur. Le 500 de Flask dit seulement « le serveur a planté », dans une page HTML générique. Le client ne sait pas si l'erreur vient de lui ou du serveur, ni quoi corriger. Il risque même de réessayer à l'identique.
+
+
+2) Expliquez la différence entre les codes 404, 405 et 422 obtenus à l'étape 4.
+
+404 : l'adresse n'existe pas (/predict a été remplacée par /v1/predict). 405 : l'adresse existe, mais pas avec cette méthode (GET sur une route qui n'accepte que POST). 422 : l'adresse et la méthode sont bonnes, la requête arrive jusqu'au schéma Transaction, mais son contenu est refusé (montant ≤ 0, champ en trop). Les deux premiers concernent le routage, le troisième la validation des données.
+
+
+3) Donnez vos deux médianes de l'étape 6 et leur rapport. Pourquoi les cinq tests de l'étape 5 passent-ils quand même avec main_lent.py ? Quel type de test aurait détecté le problème ?
+
+31,8 ms (modèle chargé une fois) contre 89,9 ms (rechargé à chaque appel), soit un rapport de 2,8. Un joblib.load de la forêt de 8 Mo coûte donc ~58 ms par requête.
+
+Les 5 tests passeraient quand même avec main_lent.py. Ils ne vérifient que le comportement fonctionnel (codes HTTP, valeur 0,8899, version), et le modèle rechargé donne exactement la même prédiction. Aucun test ne mesure le temps ni ne compte les chargements.
+
+Il faudrait un test de performance (ou de charge) avec un seuil, par exemple « médiane de 50 prédictions < 40 ms » dans la CI, comme tests/charge.py mais avec une assertion. On peut aussi écrire un test unitaire qui remplace joblib.load par un espion (unittest.mock) et vérifie qu'il n'est appelé qu'une fois pour plusieurs requêtes.
+
+
+4) Donnez vos deux débits de l'étape 7. Avec --workers 2, la limite de 60 requêtes par minute de l'étape 13 est-elle encore respectée exactement ? Pourquoi ?
+
+1 processus : 36 à 38 req/s. 2 processus : 53 à 61 req/s. Avec --workers 2, la limite de 60 requêtes par minute n'est plus respectée exactement. Le dictionnaire appels de limiter_debit vit dans la mémoire de chaque processus, et les requêtes d'une même clé sont réparties entre les deux. Chaque processus compte jusqu'à 60 de son côté : une clé peut obtenir jusqu'à 120 réponses 200 par minute (entre 60 et 120 selon la répartition). Le compteur repart aussi de zéro à chaque redémarrage. Pour une limite exacte, il faut un compteur partagé (Redis) ou une passerelle placée devant l'API.
+
+
+5) L'espion de l'étape 9 a lu la clé admin. Une clé de 43 caractères aléatoires aurait-elle été protégée en HTTP ? Que faut-il donc toujours combiner ?
+
+Non. L'espion ne devine pas la clé : il la lit dans l'en-tête X-API-Key, qui passe en clair. Il lirait 43 caractères aléatoires aussi facilement que admin, puis les rejouerait. La longueur protège seulement contre la devinette (étape 10). Il faut donc toujours combiner une clé forte (aléatoire, comparée à temps constant), le transport chiffré (HTTPS), et un secret gardé hors du code (pratique 3).
+
+
+6) À l'étape 10, les 14 essais reçoivent 401 avant d'être comptés par limiter_debit. Un attaquant peut donc essayer des millions de clés. Proposez une protection.
+
+limiter_debit dépend de verifier_cle : une mauvaise clé reçoit 401 avant d'être comptée. Protections possibles, à combiner :
+  - Limiter les échecs par adresse IP : une dépendance exécutée avant verifier_cle, indexée par request.client.host, qui compte les 401. Au-delà de N échecs par minute (par exemple 10), elle répond 429 et bloque l'IP quelques minutes, avec un délai croissant.
+  - Faire ce blocage dans la passerelle / le pare-feu applicatif (Nginx limit_req, WAF, fail2ban sur les 401 du journal) avec un compteur partagé (Redis), pour qu'il tienne sur plusieurs processus.
+  - Alerter sur un pic de 401 (pratique 8).
+
+La clé de 256 bits rend de toute façon la recherche exhaustive impossible. Ce blocage empêche surtout les dictionnaires, la saturation du service et l'usage de clés volées ailleurs.
+
+
+7) Pourquoi .env figure-t-il à la fois dans .gitignore et dans .dockerignore ? Où placer la clé en production ?
+
+Les deux fichiers protègent contre deux fuites différentes. .gitignore empêche la clé d'entrer dans l'historique Git. Une fois commitée et poussée, elle est copiée chez tous ceux qui clonent le dépôt, et reste dans l'historique même après suppression du fichier. .dockerignore l'exclut du contexte de construction : un futur COPY . . ne pourra pas la figer dans une couche de l'image. Chaque copie de l'image (registre, collègue, cluster) la contiendrait, comme le montre l'étape 11.
+
+En production, la clé vient d'un coffre à secrets : HashiCorp Vault, AWS Secrets Manager, Azure Key Vault ou un Secret Kubernetes (suite du TP 9). Elle est injectée au lancement comme variable d'environnement ou fichier monté, et jamais écrite dans le code, l'image ou le dépôt.
+
+
+8) Le brouillon a renvoyé une probabilité pour nuit = 7 (étape 12). Pourquoi est-ce plus dangereux qu'une erreur 500 ?
+
+Une erreur 500 se voit : le client sait que la requête a échoué, le code apparaît dans les journaux, la supervision peut alerter et rien n'est décidé sur une base fausse. Avec nuit = 7, le brouillon renvoie 200 et une probabilité plausible (0,8899) calculée sur une valeur que le modèle n'a jamais vue. C'est une erreur silencieuse : le client bloque une carte ou laisse passer une fraude sur la foi d'un chiffre sans valeur, et personne ne s'en aperçoit. Ces données absurdes polluent aussi le suivi du modèle et les données de réentraînement. Un attaquant peut enfin sonder le modèle avec des valeurs hors domaine pour trouver celles qui font passer une fraude. Même cas pour le montant négatif (0,0011 : « pas de fraude »).
+
+
+9) Parmi les 8 pratiques, lesquelles sont assurées par le code de l'API, et lesquelles par la façon de la déployer (serveur, conteneur, réseau) ?
+
+Assurées par le code de l'API :
+  - 2 Clé d'API (APIKeyHeader, compare_digest)
+  - 4 Validation (Transaction, Field, extra="forbid")
+  - 6 Erreurs discrètes (debug=False, réponse 422 du schéma)
+  - 8 Journal sans données personnelles (journal.info limité à id, version, proba, durée)
+  - 5 Limite de débit, version simple (limiter_debit)
+
+Assurées par le déploiement (serveur, conteneur, réseau) :
+  - 1 HTTPS (--ssl-certfile d'uvicorn ici ; en production, Nginx ou une passerelle avec un vrai certificat)
+  - 3 Secrets : le code lit seulement os.environ. La clé est fournie par --env-file, un coffre ou un Secret K8s, et tenue hors de Git et de l'image par .gitignore / .dockerignore.
+  - 7 Conteneur sans privilèges (useradd + USER app dans le Dockerfile)
+  - 5 Limite de débit en production : passerelle ou Redis (le code ne la tient que dans un processus, question 4)
+  - 8 Conservation, accès et alertes sur les journaux (supervision)
+
+Les pratiques 3, 5 et 8 sont donc partagées : le code fait sa part, mais sa fiabilité dépend de la façon dont l'API est déployée et exploitée.
+
+
+==========================================================================================
+TP 11 — Applications web et mobile pour le modèle : Flask, Django, Flutter ou React Native
+Questions du compte rendu · 10 questions
+==========================================================================================
+
+1) Avec la version 1 du site Flask, un montant de -5 donne un verdict. Pourquoi le modèle ne proteste-t-il pas ? À quels endroits du projet vérifie-t-on maintenant les données ?
+
+Un modèle n'est qu'une fonction mathématique : il calcule un score pour n'importe quel vecteur de nombres, il ne connaît ni les unités ni le sens métier. Un montant négatif tombe simplement dans une zone du modèle (ici « transaction normale, 0,0011 »). Les données sont maintenant vérifiées à quatre endroits : les bornes Pydantic de l'API (422), les bornes de Flask v2, le formulaire Django (min_value, max_value, plus les attributs HTML que le navigateur contrôle), et dans l'application mobile la couche service qui traduit le 422 de l'API en message.
+
+
+2) Le site Flask charge model.pkl, le site Django appelle l'API. Comparez les deux approches quand une nouvelle version du modèle est livrée.
+
+Avec Flask, il faut copier le nouveau model.pkl dans chaque application, mettre à jour les bornes recopiées et redéployer chaque site ; les applications peuvent se retrouver avec des versions différentes. Avec Django, on ne redéploie que l'API (une nouvelle image) ; le site, l'application mobile et tout autre client reçoivent la nouvelle version immédiatement, et version_modele indique laquelle a répondu. En contrepartie Django dépend de la disponibilité de l'API (d'où le délai et le message « Service de prediction indisponible »).
+
+
+3) Dans Django, à quoi servent models.py, forms.py, views.py, urls.py et admin.py ? Que garde la base du site que le journal de l'API ne garde pas, et pourquoi ?
+
+models.py : la table Verification de la base. forms.py : les champs et leurs bornes, vérifiés par Django. views.py : la fonction de la page (formulaire, appel à l'API, enregistrement). urls.py : quelle adresse appelle quelle vue. admin.py : l'historique dans l'administration.
+
+La base du site garde les données du client (montant, ancienneté, opérations, nuit) avec le verdict et la date ; le journal de l'API ne garde que l'identifiant, la version, la probabilité et la durée. L'API sert tous les clients et ne doit conserver aucune donnée personnelle (minimisation, RGPD / loi 09-08) ; c'est l'application métier, responsable du dossier, qui en garde l'historique, sous contrôle d'accès (compte d'administration).
+
+
+4) Pourquoi l'application dans le navigateur (ports 8081 et 8082) a-t-elle besoin de CORS, alors que le site Django ou l'application sur un téléphone n'en ont pas besoin ? Que faire si une nouvelle page web tourne sur le port 8090 ?
+
+CORS est une règle appliquée par le navigateur : une page chargée depuis http://localhost:8082 qui appelle http://localhost:8000 (autre port, donc autre origine) n'est autorisée que si l'API renvoie Access-Control-Allow-Origin pour cette origine, après une pré-vérification OPTIONS. Django appelle l'API de serveur à serveur avec requests, et une application native sur téléphone n'est pas une page web : aucun navigateur n'applique la règle. Pour une nouvelle page sur le port 8090 : ajouter http://localhost:8090 à ORIGINES_WEB dans api/.env, redémarrer l'API (ou recréer le conteneur), puis vérifier avec verifier_cors.py.
+
+
+5) Que désigne localhost dans l'émulateur Android ? Pourquoi 10.0.2.2 échoue-t-il dans Chrome, et comment kIsWeb règle-t-il le problème ? Quelle adresse met-on pour un vrai téléphone ?
+
+Dans l'émulateur Android, localhost désigne l'émulateur lui-même, pas le poste. 10.0.2.2 est l'alias du poste, qui n'existe que dans le réseau virtuel de l'émulateur : dans Chrome, cette adresse ne mène nulle part et l'appel attend jusqu'au délai. kIsWeb vaut true quand l'application tourne dans un navigateur : config.dart choisit alors localhost, sinon 10.0.2.2. Pour un vrai téléphone : l'adresse IP du poste sur le même wifi, ici http://192.168.11.102:8000 (API lancée avec --host 0.0.0.0, port 8000 ouvert dans le pare-feu).
+
+
+6) Pourquoi teste-t-on la couche service (étape 12) avant d'écrire l'écran ? Que se passerait-il au cas 5 sans délai d'attente ?
+
+On isole la partie qui parle au réseau et on vérifie les cinq situations, rapidement et de façon reproductible, sans interface ni clics ; si un message est faux, on sait que l'erreur est dans le service et pas dans l'affichage. L'écran ne fait ensuite qu'afficher ces messages. Sans délai d'attente, au cas 5 le serveur muet accepte la connexion et ne répond jamais : predire ne se termine pas, l'écran reste en chargement indéfiniment avec le bouton grisé, et l'utilisateur ne peut plus rien faire.
+
+
+7) Citez les quatre états de l'écran et expliquez pourquoi le bouton est désactivé pendant l'appel.
+
+Saisie (formulaire au repos), chargement (enCours, indicateur circulaire), résultat (resultat), erreur (erreur). Le bouton est désactivé pendant l'appel pour éviter les doubles envois : plusieurs prédictions identiques, des réponses qui arrivent dans le désordre, et une consommation inutile du quota de 60 requêtes par minute.
+
+
+8) À l'étape 15, l'API est passée d'uvicorn à un conteneur sans modification des applications. Qu'est-ce qui l'a rendu possible ?
+
+Le contrat est resté identique (même route, mêmes champs, même en-tête X-API-Key, mêmes réponses) et l'adresse aussi : le conteneur publie le port 8000 sur le poste (-p 8000:8000). La configuration (clé, origines CORS) est fournie au lancement par --env-file .env, pas écrite dans le code. Les applications ne dépendent que de cette interface, pas de la manière dont l'API est déployée.
+
+
+9) La clé cle-app-mobile-tp11 est lue par Django dans .env, mais écrite dans la configuration de l'application mobile. Dans quel cas reste-t-elle secrète ? Que mettre en place pour une application grand public ?
+
+Dans Django, elle reste sur le serveur (lue dans .env, jamais envoyée au navigateur) : elle est secrète tant que le serveur l'est. Dans l'application mobile, elle est compilée dans le code livré : n'importe qui peut l'extraire de l'APK ou la lire dans les outils du navigateur. Elle n'identifie donc que l'application, ce n'est pas un secret.
+
+Pour une application grand public : authentifier l'utilisateur (compte, OAuth2 / OpenID Connect) et donner à l'application des jetons courts propres à chaque utilisateur, ou passer par un serveur intermédiaire (comme Django) qui garde la vraie clé ; y ajouter des limites de débit par utilisateur, la possibilité de révoquer une clé, et éventuellement une attestation de l'application (Play Integrity, App Attest).
+
+
+10) Android refuse le HTTP en clair par défaut. Que faut-il changer avant de publier l'application, côté API et côté application ?
+
+Côté API : la servir en HTTPS avec un certificat valide (proxy inverse ou répartiteur de charge), adresse publique stable, origines CORS de production uniquement.
+
+Côté application : remplacer l'adresse par l'URL https://... de production, ne jamais livrer android:usesCleartextTraffic="true" (ajouté pour la variante émulateur, non faite ici ; garder la permission INTERNET), ne plus utiliser localhost ni 10.0.2.2, et revoir la gestion de la clé (question 9).

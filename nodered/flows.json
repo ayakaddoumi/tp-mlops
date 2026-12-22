@@ -1,0 +1,308 @@
+[
+  {
+    "id": "tab-run",
+    "type": "tab",
+    "label": "Relancer le réentraînement",
+    "disabled": false,
+    "info": "Déclenche une exécution Prefect. Remplacer DEPLOYMENT_ID par l’identifiant créé avec prefect deploy."
+  },
+  {
+    "id": "inject-run",
+    "type": "inject",
+    "z": "tab-run",
+    "name": "Lancer le réentraînement",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "{}",
+    "payloadType": "json",
+    "x": 180,
+    "y": 120,
+    "wires": [
+      [
+        "http-prefect"
+      ]
+    ]
+  },
+  {
+    "id": "http-prefect",
+    "type": "http request",
+    "z": "tab-run",
+    "name": "Prefect : créer une exécution",
+    "method": "POST",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "http://127.0.0.1:4200/api/deployments/9b20c0a6-8734-4627-9c20-852199ca8c68/create_flow_run",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": true,
+    "headers": [],
+    "x": 440,
+    "y": 120,
+    "wires": [
+      [
+        "summary"
+      ]
+    ]
+  },
+  {
+    "id": "summary",
+    "type": "change",
+    "z": "tab-run",
+    "name": "Résumé",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "'Exécution ' & payload.name & ' créée, état : ' & payload.state.name",
+        "tot": "jsonata"
+      }
+    ],
+    "x": 660,
+    "y": 120,
+    "wires": [
+      [
+        "debug-prefect"
+      ]
+    ]
+  },
+  {
+    "id": "debug-prefect",
+    "type": "debug",
+    "z": "tab-run",
+    "name": "Réponse de Prefect",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 870,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "tab-watch",
+    "type": "tab",
+    "label": "Surveiller le modèle",
+    "disabled": false,
+    "info": "Surveille l’endpoint FLAML local et journalise les indisponibilités."
+  },
+  {
+    "id": "inject-watch",
+    "type": "inject",
+    "z": "tab-watch",
+    "name": "Toutes les 10 s",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "10",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 1,
+    "topic": "",
+    "payload": "{\"dataframe_records\":[{\"montant\":8500.0,\"anciennete\":3,\"freq_24h\":9,\"nuit\":1}]}",
+    "payloadType": "json",
+    "x": 160,
+    "y": 120,
+    "wires": [
+      [
+        "http-model"
+      ]
+    ]
+  },
+  {
+    "id": "http-model",
+    "type": "http request",
+    "z": "tab-watch",
+    "name": "Modèle : /invocations",
+    "method": "POST",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "http://127.0.0.1:8101/invocations",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": true,
+    "headers": [],
+    "x": 400,
+    "y": 120,
+    "wires": [
+      [
+        "switch-pred"
+      ]
+    ]
+  },
+  {
+    "id": "switch-pred",
+    "type": "switch",
+    "z": "tab-watch",
+    "name": "Fraude prédite ?",
+    "property": "payload.predictions[0]",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "eq",
+        "v": "1",
+        "vt": "num"
+      },
+      {
+        "t": "eq",
+        "v": "0",
+        "vt": "num"
+      }
+    ],
+    "checkall": "true",
+    "repair": false,
+    "outputs": 2,
+    "x": 630,
+    "y": 120,
+    "wires": [
+      [
+        "alert-fraud"
+      ],
+      [
+        "debug-normal"
+      ]
+    ]
+  },
+  {
+    "id": "alert-fraud",
+    "type": "change",
+    "z": "tab-watch",
+    "name": "Message d’alerte",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "Transaction suspecte : 8500 MAD la nuit",
+        "tot": "str"
+      }
+    ],
+    "x": 840,
+    "y": 80,
+    "wires": [
+      [
+        "debug-fraud"
+      ]
+    ]
+  },
+  {
+    "id": "debug-fraud",
+    "type": "debug",
+    "z": "tab-watch",
+    "name": "Alerte fraude",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 1050,
+    "y": 80,
+    "wires": []
+  },
+  {
+    "id": "debug-normal",
+    "type": "debug",
+    "z": "tab-watch",
+    "name": "Transaction normale",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 850,
+    "y": 160,
+    "wires": []
+  },
+  {
+    "id": "catch-model",
+    "type": "catch",
+    "z": "tab-watch",
+    "name": "Erreur d’appel",
+    "scope": [
+      "http-model"
+    ],
+    "uncaught": false,
+    "x": 400,
+    "y": 240,
+    "wires": [
+      [
+        "format-error"
+      ]
+    ]
+  },
+  {
+    "id": "format-error",
+    "type": "change",
+    "z": "tab-watch",
+    "name": "Horodater l’incident",
+    "rules": [
+      {
+        "t": "set",
+        "p": "payload",
+        "pt": "msg",
+        "to": "$now() & ' ALERTE service du modèle indisponible : ' & error.message",
+        "tot": "jsonata"
+      }
+    ],
+    "x": 650,
+    "y": 240,
+    "wires": [
+      [
+        "debug-error",
+        "write-log"
+      ]
+    ]
+  },
+  {
+    "id": "debug-error",
+    "type": "debug",
+    "z": "tab-watch",
+    "name": "Alerte service",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 870,
+    "y": 220,
+    "wires": []
+  },
+  {
+    "id": "write-log",
+    "type": "file",
+    "z": "tab-watch",
+    "name": "Journal alertes.log",
+    "filename": "C:\\Users\\HP\\Desktop\\tp-mlops\\tp-mlops\\reports\\alertes.log",
+    "filenameType": "str",
+    "appendNewline": true,
+    "createDir": true,
+    "overwriteFile": "false",
+    "encoding": "none",
+    "x": 870,
+    "y": 280,
+    "wires": [
+      []
+    ]
+  }
+]

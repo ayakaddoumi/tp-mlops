@@ -1,0 +1,10 @@
+INFO:     Loading environment from '.env'
+2026-12-22 08:57:20,139 INFO origines web autorisees (CORS) : ['http://localhost:8081', 'http://localhost:8082']
+INFO:     Started server process [24544]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+2026-12-22 08:58:21,156 INFO prediction id=f90e2568 version=1.0.0 proba=0.8899 duree_ms=67.6
+2026-12-22 08:58:31,128 INFO prediction id=8fb6c1cd version=1.0.0 proba=0.8899 duree_ms=18.5
+2026-12-22 08:59:40,576 INFO prediction id=7992ef97 version=1.0.0 proba=0.8899 duree_ms=32.7
+2026-12-22 09:00:18,138 INFO prediction id=55c3f802 version=1.0.0 proba=0.8899 duree_ms=23.2

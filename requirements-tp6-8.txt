@@ -1,0 +1,11 @@
+h2o==3.46.0.12
+flaml[automl]>=2.7
+mlflow>=3.15
+requests
+joblib
+prefect>=3.9
+shap>=0.54
+lime>=0.2
+interpret>=0.7
+fairlearn>=0.15
+matplotlib

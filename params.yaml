@@ -3,8 +3,8 @@ preparation:
   random_state: 42
 
 entrainement:
-  n_estimators: 600
-  max_depth: 20
+  n_estimators: 300
+  max_depth: 12
   random_state: 42
 
 validation:

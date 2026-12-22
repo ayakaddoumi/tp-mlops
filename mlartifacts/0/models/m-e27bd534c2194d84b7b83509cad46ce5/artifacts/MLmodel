@@ -1,0 +1,24 @@
+artifact_path: file:C:/Users/HP/Desktop/tp-mlops/tp-mlops/mlartifacts/0/models/m-e27bd534c2194d84b7b83509cad46ce5/artifacts
+flavors:
+  python_function:
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.sklearn
+    model_path: model.skops
+    predict_fn: predict
+    python_version: 3.13.5
+  sklearn:
+    code: null
+    pickled_model: model.skops
+    serialization_format: skops
+    sklearn_version: 1.9.1
+    skops_trusted_types:
+    - sklearn.tree._tree.Tree
+mlflow_version: 3.16.1
+model_id: m-e27bd534c2194d84b7b83509cad46ce5
+model_size_bytes: 13067507
+model_uuid: m-e27bd534c2194d84b7b83509cad46ce5
+prompts: null
+run_id: c6915d10b7b94f70a8cd29edf5c44524
+utc_time_created: '2026-10-02 10:43:38.578167'

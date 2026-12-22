@@ -1,0 +1,35 @@
+﻿=== Espion devant le brouillon (HTTP) ===
+> python appel.py POST http://127.0.0.1:9001/v1/predict --cle admin
+200 OK
+{"fraude":true,"probabilite":0.8899}
+
+Terminal 4 (espion 9001 -> 8001) :
+espion en ecoute sur 9001, relaie vers 8001
+--- client -> serveur : 226 octets ---
+POST /v1/predict HTTP/1.1
+Host: 127.0.0.1:9001
+User-Agent: python-requests/2.34.2
+Accept-Encoding: gzip, deflate
+Accept: */*
+Connection: keep-alive
+X-API-Key: admin
+Content-Length: 61
+Content-Type: application/json
+
+
+--- client -> serveur : 61 octets ---
+{"montant": 1800, "anciennete": 30, "freq_24h": 4, "nuit": 1}
+
+=== Espion devant la version securisee (HTTPS) ===
+> python appel.py POST https://127.0.0.1:9443/v1/predict --cle $CLE
+200 OK
+{"fraude":true,"probabilite":0.8899,"version_modele":"1.0.0","id_requete":"dc36f10f"}
+
+Terminal 4 (espion 9443 -> 8443) :
+espion en ecoute sur 9443, relaie vers 8443
+--- client -> serveur : 517 octets ---
+16 03 01 02 00 01 00 01 fc 03 03 68 76 f5 91 ee 9a ff 36 5f b8 4f f0 c8 ...
+--- client -> serveur : 80 octets ---
+14 03 03 00 01 01 17 03 03 00 45 a3 30 7d 78 72 d5 dc 74 2f ad d7 27 5d ...
+--- client -> serveur : 369 octets ---
+17 03 03 01 19 22 bd e0 08 34 2f 5a f7 a7 10 20 76 0d 58 a0 a1 89 d0 18 ...

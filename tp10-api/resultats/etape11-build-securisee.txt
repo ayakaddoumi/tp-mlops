@@ -1,0 +1,49 @@
+﻿#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 450B 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 121B 0.0s done
+#3 DONE 0.0s
+
+#4 [1/7] FROM docker.io/library/python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+#4 resolve docker.io/library/python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 196B done
+#5 DONE 0.0s
+
+#6 [6/7] COPY models/ ./models/
+#6 CACHED
+
+#7 [5/7] COPY api/ ./api/
+#7 CACHED
+
+#8 [2/7] WORKDIR /app
+#8 CACHED
+
+#9 [3/7] COPY requirements.txt .
+#9 CACHED
+
+#10 [4/7] RUN pip install --no-cache-dir -r requirements.txt
+#10 CACHED
+
+#11 [7/7] RUN useradd --create-home app
+#11 CACHED
+
+#12 exporting to image
+#12 exporting layers
+#12 exporting layers done
+#12 exporting manifest sha256:6575d913e88f96059fa0134e2b756b05c83ca9eeb5ba7216bc4461203a611c07 done
+#12 exporting config sha256:b861b1a6e2557da29f6688715babeef3a823829760b77c59a632bfe881f6760d done
+#12 exporting attestation manifest sha256:57399faff0b21a02eb310c2054d0dae6d46a2faab3d2a9cbb30a114929719833 0.0s done
+#12 exporting manifest list sha256:0b7cf054bc7e660cd16ed05717fb50a30a64d754a6f836829542941139336838 0.0s done
+#12 naming to docker.io/library/fraude-api:securisee done
+#12 unpacking to docker.io/library/fraude-api:securisee 0.0s done
+#12 DONE 0.2s

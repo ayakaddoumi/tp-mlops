@@ -1,0 +1,30 @@
+﻿> docker rm -f fraude-tp11
+fraude-tp11
+> docker run -d --name sans-cors -p 8000:8000 -e API_KEY=cle-app-mobile-tp11 fraude-api:tp11
+7418837d6d5821d4ca93f88f9660861f979929b64b11c529e78c4afa304c0578
+Application :
+Pas de connexion au service.
+Console du navigateur :
+  %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold
+  Access to fetch at 'http://localhost:8000/v1/predict' from origin 'http://localhost:8081' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.
+  Failed to load resource: net::ERR_FAILED
+> docker logs sans-cors
+2026-12-22 09:03:26,291 INFO origines web autorisees (CORS) : AUCUNE
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     172.17.0.1:50790 - "OPTIONS /v1/predict HTTP/1.1" 400 Bad Request
+> docker rm -f sans-cors
+sans-cors
+> docker run -d --name fraude-tp11 -p 8000:8000 --env-file .env fraude-api:tp11
+70f0cb9f9faa3770b7299c77b9d28d2b1fda4fdb0ee5226a0e1a7e786eb910fe
+
+7 | Django, montant -5 :
+200 Assurez-vous que cette valeur est supérieure ou égale à 0.01.
+> docker logs fraude-tp11 (aucune ligne prediction / POST attendue)
+2026-12-22 09:03:41,385 INFO origines web autorisees (CORS) : ['http://localhost:8081', 'http://localhost:8082']
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)

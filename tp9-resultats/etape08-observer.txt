@@ -1,0 +1,29 @@
+﻿== docker logs
+INFO:     172.17.0.1:60442 - "GET /health HTTP/1.1" 200 OK
+INFO:     172.17.0.1:60442 - "POST /predict HTTP/1.1" 200 OK
+INFO:     172.17.0.1:60442 - "POST /predict HTTP/1.1" 422 Unprocessable Entity
+docker : INFO:     Started server process [1]
+Au caractère Ligne:1 : 431
++ ... -api; $o = @("== docker logs"); $o += docker logs fraude 2>&1 | Out-S ...
++                                           ~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (INFO:     Started server process [1]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+
+== version scikit-learn
+1.9.1
+== contenu
+/app:
+api
+models
+requirements.txt
+
+/app/models:
+model.pkl
+
+CONTAINER ID   NAME      CPU %     MEM USAGE / LIMIT     MEM %     NET I/O           BLOCK I/O        PIDS
+2dd1762f6c8c   fraude    0.73%     140.4MiB / 7.614GiB   1.80%     9.21kB / 5.31kB   860kB / 1.54MB   24
+

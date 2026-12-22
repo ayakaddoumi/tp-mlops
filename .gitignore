@@ -1,0 +1,15 @@
+# Environnement Python et caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets : jamais publies
+.env
+certs/
+nodered/.config.*.json
+nodered/.config.*.backup
+
+# Donnees locales et dependances regenerables
+db.sqlite3
+node_modules/

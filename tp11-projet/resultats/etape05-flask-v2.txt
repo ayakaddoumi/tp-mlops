@@ -1,0 +1,3 @@
+﻿Benali : 200 Fraude probable : probabilite 0.8899
+montant -5 : 200 Valeur hors bornes : montant
+montant abc : 200 Tous les champs doivent etre des nombres.

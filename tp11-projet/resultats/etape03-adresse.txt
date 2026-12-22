@@ -1,0 +1,13 @@
+﻿> ipconfig (ligne Adresse IPv4 de la carte Wi-Fi)
+10.22.216.141
+> python appel.py GET http://10.22.216.141:8000/health
+200 OK
+{"statut":"ok","modele_charge":true}
+
+Codes : 401 (cle absente), 422 (montant=-5), 429 (61e appel en 1 min) :
+> python appel.py POST http://localhost:8000/v1/predict
+401 Unauthorized
+{"detail":"cle d'API absente ou invalide"}
+> python appel.py POST http://localhost:8000/v1/predict montant=-5 --cle cle-app-mobile-tp11
+422 Unprocessable Content
+{"detail":[{"type":"greater_than","loc":["body","montant"],"msg":"Input should be greater than 0","input":-5,"ctx":{"gt":0.0}}]}
